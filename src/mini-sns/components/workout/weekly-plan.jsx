@@ -1,4 +1,5 @@
 import Box from '@mui/material/Box';
+import ButtonBase from '@mui/material/ButtonBase';
 import CheckIcon from '@mui/icons-material/Check';
 
 /**
@@ -7,11 +8,14 @@ import CheckIcon from '@mui/icons-material/Check';
  * Props:
  * @param {Array<object>} schedule - buildWeeklySchedule() 결과 [Required]
  * @param {Set<string>} doneDateKeys - 운동 기록이 있는 날짜('YYYY-MM-DD') [Optional, 기본값: 빈 Set]
+ * @param {string} selectedDateKey - 선택된 날짜('YYYY-MM-DD') [Optional, 기본값: '']
+ * @param {function} onSelectDay - 운동하는 날 클릭 시 호출 (하루 항목 전달). 없으면 클릭 불가 [Optional]
  *
  * Example usage:
  * <WeeklyPlan schedule={ schedule } doneDateKeys={ doneKeys } />
+ * <WeeklyPlan schedule={ schedule } selectedDateKey={ key } onSelectDay={ (day) => setKey(day.key) } />
  */
-function WeeklyPlan({ schedule, doneDateKeys = new Set() }) {
+function WeeklyPlan({ schedule, doneDateKeys = new Set(), selectedDateKey = '', onSelectDay }) {
   return (
     <Box>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: { xs: 0.5, md: 1 } }}>
@@ -27,10 +31,22 @@ function WeeklyPlan({ schedule, doneDateKeys = new Set() }) {
             bgcolor = 'secondary.main';
             color = 'common.white';
           }
+          const isClickable = Boolean(onSelectDay) && day.isWorkout;
+          const isSelected = isClickable && day.key === selectedDateKey;
           return (
             <Box
               key={ day.key }
+              component={ isClickable ? ButtonBase : 'div' }
+              onClick={ isClickable ? () => onSelectDay(day) : undefined }
+              aria-pressed={ isClickable ? isSelected : undefined }
+              aria-label={ isClickable ? `${day.dayName}요일 ${day.dateNumber}일 운동 보기` : undefined }
               sx={{
+                width: '100%',
+                fontFamily: 'inherit',
+                cursor: isClickable ? 'pointer' : 'default',
+                boxShadow: isSelected ? 4 : 'none',
+                transform: isSelected ? 'translateY(-3px)' : 'none',
+                transition: 'transform 0.15s ease, box-shadow 0.15s ease',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
