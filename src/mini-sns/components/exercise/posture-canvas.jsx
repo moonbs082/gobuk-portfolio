@@ -111,10 +111,11 @@ function PostureCanvas({ pose, isPlaying = true, label = '운동 자세 3D 모�
         role="img"
         style={{ position: 'absolute', inset: 0 }}
       >
-        <hemisphereLight args={ ['#ffffff', '#8a8a8a', 1.15] } />
+        {/* 조각상 촬영 조명: 위 · 앞쪽 주광 + 뒤쪽 윤곽광으로 근육 굴곡을 살린다 */}
+        <hemisphereLight args={ ['#ffffff', '#3a3a3a', 0.75] } />
         <directionalLight
           position={ [2.5, 5, 4] }
-          intensity={ 2.2 }
+          intensity={ 2.6 }
           castShadow
           shadow-mapSize={ [1024, 1024] }
           shadow-bias={ -0.0004 }
@@ -124,14 +125,15 @@ function PostureCanvas({ pose, isPlaying = true, label = '운동 자세 3D 모�
           shadow-camera-top={ 2.5 }
           shadow-camera-bottom={ -2.5 }
         />
-        <directionalLight position={ [-3, 2, -2] } intensity={ 0.7 } />
+        <directionalLight position={ [-3.5, 3, -3] } intensity={ 1.6 } />
+        <directionalLight position={ [-3, 1, 3] } intensity={ 0.45 } />
 
-        {/* 바닥: 그림자 + 은은한 격자 */}
+        {/* 바닥: 그림자 + 은은한 격자 (어두운 배경에 맞춘 색) */}
         <mesh rotation={ [-Math.PI / 2, 0, 0] } receiveShadow>
           <circleGeometry args={ [2.6, 48] } />
-          <shadowMaterial opacity={ 0.18 } />
+          <shadowMaterial opacity={ 0.4 } />
         </mesh>
-        <gridHelper args={ [5, 20, '#c4c4c4', '#dddddd'] } position={ [0, 0.001, 0] } />
+        <gridHelper args={ [5, 20, '#5a5a5a', '#474747'] } position={ [0, 0.001, 0] } />
 
         <CameraZoom zoomRef={ zoomRef } basePosition={ CAMERA_POSITION } target={ CAMERA_TARGET } />
         <PostureRig pose={ pose } isPlaying={ isPlaying } dragRef={ dragRef } />

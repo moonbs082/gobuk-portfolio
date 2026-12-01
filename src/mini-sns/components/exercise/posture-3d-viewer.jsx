@@ -44,8 +44,9 @@ function Posture3DViewer({ exerciseId, exerciseName = '운동', pose: customPose
           borderRadius: 3,
           overflow: 'hidden',
           border: 1,
-          borderColor: 'grey.200',
-          background: 'radial-gradient(circle at 50% 40%, #ffffff 0%, #f6f6f6 60%, #e9e9e9 100%)',
+          borderColor: 'grey.800',
+          /** 조각상 사진처럼 어두운 회색 스튜디오 배경 */
+          background: 'radial-gradient(circle at 50% 35%, #5e5e5e 0%, #414141 55%, #2c2c2c 100%)',
         }}
       >
         { isWebGL ? (
@@ -59,7 +60,7 @@ function Posture3DViewer({ exerciseId, exerciseName = '운동', pose: customPose
             <PostureCanvas pose={ pose } isPlaying={ isPlaying } label={ `${exerciseName} 자세를 보여주는 3D 사람 모델 (드래그로 회전 가능)` } />
           </Suspense>
         ) : (
-          <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, color: 'text.secondary', textAlign: 'center' }}>
+          <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3, color: 'grey.300', textAlign: 'center' }}>
             이 기기에서는 3D 보기를 지원하지 않아요.
           </Box>
         ) }

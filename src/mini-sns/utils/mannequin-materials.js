@@ -2,35 +2,27 @@ import * as THREE from 'three';
 
 /**
  * 3D 자세 보기에서 함께 쓰는 재질 (한 번만 만들어 재사용)
- * - 몸: 밝은 회색 면 + 진한 와이어프레임 격자 (3D 모델링 메시 느낌)
+ * - 몸: 해부학 조각상(디지털 조소) 같은 매끈한 회색 점토 질감 - 살짝 윤이 나 근육 굴곡에 하이라이트가 생긴다
  * - 근육 강조: 주동근(빨강) / 보조근(연한 빨강)
  * - 기구: 프레임 · 패드 · 금속 · 원판 · 매트
  */
 
-/** 와이어프레임 선이 위에 보이도록 면을 살짝 뒤로 미는 설정 */
-const SURFACE_OFFSET = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 };
+/** 점토 질감 공통 설정 (금속감 없이 은은한 광택) */
+const CLAY = { roughness: 0.48, metalness: 0, clearcoat: 0.25, clearcoatRoughness: 0.55, sheen: 0.3, sheenRoughness: 0.6 };
 
 /** 몸 표면 재질 (tone 이름 → 재질) */
 export const BODY_SURFACE_MATERIALS = {
-  base: new THREE.MeshStandardMaterial({ color: '#d9d9d9', roughness: 0.72, metalness: 0.05, ...SURFACE_OFFSET }),
-  primary: new THREE.MeshStandardMaterial({ color: '#e53935', roughness: 0.6, metalness: 0.05, ...SURFACE_OFFSET }),
-  secondary: new THREE.MeshStandardMaterial({ color: '#f19c99', roughness: 0.65, metalness: 0.05, ...SURFACE_OFFSET }),
+  base: new THREE.MeshPhysicalMaterial({ color: '#b9b9b9', sheenColor: '#ffffff', ...CLAY }),
+  primary: new THREE.MeshPhysicalMaterial({ color: '#d9443f', sheenColor: '#ffd1cf', ...CLAY }),
+  secondary: new THREE.MeshPhysicalMaterial({ color: '#e7928d', sheenColor: '#ffe3e1', ...CLAY }),
 };
-
-/** 마네킹 몸 위의 메시 격자 선 */
-export const BODY_WIRE_MATERIAL = new THREE.MeshBasicMaterial({
-  color: '#2b2b2b',
-  wireframe: true,
-  transparent: true,
-  opacity: 0.3,
-});
 
 /** 기구 재질 (tone 이름 → 재질) */
 export const EQUIPMENT_MATERIALS = {
   frame: new THREE.MeshStandardMaterial({ color: '#4a4d52', roughness: 0.5, metalness: 0.55 }),
-  pad: new THREE.MeshStandardMaterial({ color: '#2a2a2a', roughness: 0.85 }),
+  pad: new THREE.MeshStandardMaterial({ color: '#3a3a3a', roughness: 0.8 }),
   metal: new THREE.MeshStandardMaterial({ color: '#b9bec4', roughness: 0.3, metalness: 0.85 }),
-  plate: new THREE.MeshStandardMaterial({ color: '#151515', roughness: 0.6, metalness: 0.1 }),
+  plate: new THREE.MeshStandardMaterial({ color: '#262626', roughness: 0.55, metalness: 0.2 }),
   mat: new THREE.MeshStandardMaterial({ color: '#8f8f8f', roughness: 0.95 }),
   cable: new THREE.MeshStandardMaterial({ color: '#1b1b1b', roughness: 0.6 }),
 };

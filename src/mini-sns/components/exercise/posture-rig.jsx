@@ -3,12 +3,60 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import EquipmentPiece from './equipment-piece.jsx';
 import MannequinBody from './mannequin-body.jsx';
-import { applyArmIk, applyLegIk } from '../../utils/limb-ik.js';
+import {
+  applyArmIk,
+  applyLegIk,
+  CHEST_OFFSET,
+  orientJoint,
+  PALM_OFFSET,
+  WRIST_LENGTH,
+} from '../../utils/limb-ik.js';
 import { EQUIPMENT_MATERIALS } from '../../utils/mannequin-materials.js';
 
-/** 자세 데이터에서 각도를 읽어 움직이는 관절 */
-const JOINTS = ['spine', 'head', 'lShoulder', 'rShoulder', 'lElbow', 'rElbow', 'lHip', 'rHip', 'lKnee', 'rKnee', 'lAnkle', 'rAnkle'];
+/**
+ * 자세 데이터에서 각도를 읽어 움직이는 관절과 움직임 지연 시간(초)
+ * - 사람은 모든 관절을 동시에 움직이지 않는다: 몸 중심(골반 · 허리)이 먼저 움직이고
+ *   가슴 → 머리, 어깨 → 팔꿈치 → 손목, 고관절 → 무릎 → 발목 순으로 조금씩 늦게 따라온다.
+ */
+const JOINT_DELAYS = {
+  head: 0.22,
+  lShoulder: 0.05,
+  rShoulder: 0.05,
+  lElbow: 0.12,
+  rElbow: 0.12,
+  lWrist: 0.18,
+  rWrist: 0.18,
+  lHip: 0,
+  rHip: 0,
+  lKnee: 0.04,
+  rKnee: 0.04,
+  lAnkle: 0.08,
+  rAnkle: 0.08,
+};
+/** 허리(spine) 각도는 허리 · 가슴 두 마디에 나눠 준다 (등이 한 점에서 꺾이지 않고 둥글게 휘도록) */
+const LUMBAR_SHARE = 0.5;
+/** 가슴 마디는 허리보다 살짝 늦게 따라온다 */
+const CHEST_DELAY = 0.12;
+/**
+ * 쉬는 자세의 자연스러운 굽힘 (완전히 편 관절은 기계처럼 보인다)
+ * - 팔꿈치 · 손목을 아주 살짝 굽혀 둔다.
+ */
+const REST_OFFSETS = {
+  lElbow: [-0.1, 0, 0],
+  rElbow: [-0.1, 0, 0],
+  lWrist: [-0.12, 0, 0],
+  rWrist: [-0.12, 0, 0],
+};
+/** 오버핸드 그립으로 쥐는 바 종류 */
+const OVERHAND_HELD = ['barbell', 'lat-bar'];
+/** 힘을 뺀 손의 손목 비틀기 (손바닥이 몸 쪽을 보게) */
+const RELAXED_WRIST_TWIST = 1.2;
+/** 숨쉬기: 가슴이 아주 조금 오르내린다 (주기 초 · 크기 라디안) */
+const BREATH_SECONDS = 4.2;
+const BREATH_ANGLE = 0.022;
 const ZERO = [0, 0, 0];
+/** 손바닥을 짚을 때 기본 손끝 방향 (정면) */
+const FORWARD = [0, 0, 1];
 /** 발목 관절에서 발바닥까지의 높이 */
 const FOOT_SOLE = 0.07;
 /** 시작 자세 → 끝 자세 → 시작 자세 한 번에 걸리는 시간(초) */
@@ -29,17 +77,34 @@ const tempAnkle = new THREE.Vector3();
 const tempToe = new THREE.Vector3();
 const tempGrip = new THREE.Vector3();
 const tempPole = new THREE.Vector3();
+const tempPalmDir = new THREE.Vector3();
+const DOWN = new THREE.Vector3(0, -1, 0);
 
 /**
  * 시간에 따른 동작 진행도 (0 = 시작 자세, 1 = 끝 자세). 양 끝에서 잠깐 멈춘다.
+ * - 시작 · 끝에서 속도가 0 에서 천천히 붙고 천천히 줄어드는 곡선(smootherstep)이라 뚝뚝 끊기지 않는다.
  * @param {number} time - 누적 시간(초)
  * @returns {number}
  */
 function getPhase(time) {
-  const u = (time % CYCLE_SECONDS) / CYCLE_SECONDS;
+  const u = (((time % CYCLE_SECONDS) + CYCLE_SECONDS) % CYCLE_SECONDS) / CYCLE_SECONDS;
   const wave = u < 0.5 ? u * 2 : 2 - u * 2;
-  const k = Math.min(Math.max((wave - 0.12) / 0.76, 0), 1);
-  return k * k * (3 - 2 * k);
+  const k = Math.min(Math.max((wave - 0.1) / 0.8, 0), 1);
+  return k * k * k * (k * (k * 6 - 15) + 10);
+}
+
+/**
+ * 관절 하나의 현재 각도 (지연 시간만큼 늦은 진행도로 보간 + 쉬는 자세 굽힘)
+ * @param {object} pose - 자세 데이터
+ * @param {string} name - 관절 이름
+ * @param {number} time - 누적 시간(초)
+ * @param {number} delay - 지연 시간(초)
+ * @returns {number[]}
+ */
+function getJointAngles(pose, name, time, delay) {
+  const [x, y, z] = lerp3(pose.start[name], pose.end[name], getPhase(time - delay));
+  const [rx, ry, rz] = REST_OFFSETS[name] ?? ZERO;
+  return [x + rx, y + ry, z + rz];
 }
 
 /**
@@ -78,6 +143,11 @@ function PostureRig({ pose, isPlaying = true, dragRef }) {
 
   const { start, end, held, cableAnchor, footPlate, equipment = [] } = pose;
   const isBar = held === 'barbell' || held === 'lat-bar' || held === 'v-handle';
+  /** 손 모양: 기구를 쥐면 주먹, 바닥을 짚으면 편 손, 그 밖에는 힘을 뺀 손 (자세 데이터의 handPose 가 우선) */
+  let handPose = 'relaxed';
+  if (held) handPose = 'grip';
+  else if (pose.handPlant) handPose = 'flat';
+  if (pose.handPose) handPose = pose.handPose;
 
   useFrame((_, delta) => {
     const group = groupRef.current;
@@ -93,12 +163,26 @@ function PostureRig({ pose, isPlaying = true, dragRef }) {
     group.rotation.y = pose.viewAngle + drag.angle;
 
     if (isPlaying) timeRef.current += delta;
-    const t = getPhase(timeRef.current);
+    const time = timeRef.current;
+    const t = getPhase(time);
 
-    JOINTS.forEach((name) => {
-      const [x, y, z] = lerp3(start[name], end[name], t);
-      joints[name].rotation.set(x, y, z, 'XZY');
+    Object.entries(JOINT_DELAYS).forEach(([name, delay]) => {
+      joints[name].rotation.set(...getJointAngles(pose, name, time, delay), 'XZY');
     });
+    /** 힘을 뺀 손은 손바닥이 몸 쪽을 보도록 손목을 안쪽으로 돌린다 (팔꿈치 굽는 방향은 그대로) */
+    if (handPose === 'relaxed') {
+      joints.lWrist.rotation.y -= RELAXED_WRIST_TWIST;
+      joints.rWrist.rotation.y += RELAXED_WRIST_TWIST;
+    }
+
+    /** 허리 각도를 허리 · 가슴에 나눠 주고, 가슴은 조금 늦게 + 숨쉬기 */
+    const [sx, sy, sz] = getJointAngles(pose, 'spine', time, 0);
+    const [cx, cy, cz] = getJointAngles(pose, 'spine', time, CHEST_DELAY);
+    const breath = Math.sin((time / BREATH_SECONDS) * Math.PI * 2) * BREATH_ANGLE;
+    const chestShare = 1 - LUMBAR_SHARE;
+    joints.spine.rotation.set(sx * LUMBAR_SHARE, sy * LUMBAR_SHARE, sz * LUMBAR_SHARE, 'XZY');
+    joints.chest.rotation.set(cx * chestShare - breath, cy * chestShare, cz * chestShare, 'XZY');
+
     const [rx, ry, rz] = lerp3(start.rootRotation, end.rootRotation, t);
     joints.root.rotation.set(rx, ry, rz, 'XZY');
 
@@ -128,24 +212,36 @@ function PostureRig({ pose, isPlaying = true, dragRef }) {
       });
     }
 
-    /** 손 고정(코브라 등): 손바닥 위치는 바닥에 그대로 두고 몸통 움직임에 맞춰 팔 각도를 계산 */
+    /**
+     * 손 고정(코브라 · 고양이 자세 등): 손바닥은 바닥에 평평하게 붙여 두고,
+     * 몸통이 움직이면 팔꿈치 · 어깨 각도가 따라 바뀐다.
+     * - position: 손바닥 가운데 위치(왼손 기준) / fingerDir: 손끝 방향 / elbowDir: 팔꿈치 방향
+     */
     if (pose.handPlant) {
-      const { position, elbowDir } = pose.handPlant;
+      const { position, elbowDir, fingerDir = FORWARD } = pose.handPlant;
       [['l', 1], ['r', -1]].forEach(([side, s]) => {
-        tempGrip.set(s * position[0], position[1], position[2]);
+        tempPalmDir.set(s * fingerDir[0], fingerDir[1], fingerDir[2]).normalize();
+        /** 손목은 손바닥 가운데에서 손끝 반대쪽으로 PALM_OFFSET 만큼 */
+        tempGrip.set(s * position[0], position[1], position[2]).addScaledVector(tempPalmDir, -PALM_OFFSET);
         tempPole.set(s * elbowDir[0], elbowDir[1], elbowDir[2]);
-        applyArmIk(group, { shoulder: joints[`${side}Shoulder`], elbow: joints[`${side}Elbow`] }, tempGrip, tempPole);
+        applyArmIk(group, { shoulder: joints[`${side}Shoulder`], elbow: joints[`${side}Elbow`] }, tempGrip, tempPole, WRIST_LENGTH);
+        orientJoint(group, joints[`${side}Wrist`], tempPalmDir, DOWN);
       });
       group.updateMatrixWorld(true);
     }
+
+    /** 몸통 기준 위치(허리 관절 기준 값)를 가슴 마디 기준으로 바꿔 그룹 좌표로 (가슴이 휘어도 바가 따라온다) */
+    const fromChest = (position, out) => group.worldToLocal(
+      joints.chest.localToWorld(out.set(position[0], position[1] - CHEST_OFFSET, position[2])),
+    );
 
     /** 등에 얹는 바벨(스쿼트): 승모근 위에 고정하고, 두 손이 바를 쥐도록 팔 각도를 계산 */
     if (pose.barOnBack && heldRef.current) {
       const { position, gripWidth, elbowDir } = pose.barOnBack;
       group.updateMatrixWorld(true);
-      group.worldToLocal(joints.spine.localToWorld(tempMid.set(...position)));
+      fromChest(position, tempMid);
       group.getWorldQuaternion(tempParentQuat).invert();
-      joints.spine.getWorldQuaternion(tempQuat).premultiply(tempParentQuat);
+      joints.chest.getWorldQuaternion(tempQuat).premultiply(tempParentQuat);
       heldRef.current.position.copy(tempMid);
       heldRef.current.quaternion.copy(tempQuat);
 
@@ -161,15 +257,34 @@ function PostureRig({ pose, isPlaying = true, dragRef }) {
     if (pose.barPath) {
       const { start: from, end: to, gripWidth, elbowDir } = pose.barPath;
       group.updateMatrixWorld(true);
-      group.worldToLocal(joints.spine.localToWorld(tempMid.set(...lerp3(from, to, t))));
+      fromChest(lerp3(from, to, t), tempMid);
       group.getWorldQuaternion(tempParentQuat).invert();
-      joints.spine.getWorldQuaternion(tempQuat).premultiply(tempParentQuat);
+      joints.chest.getWorldQuaternion(tempQuat).premultiply(tempParentQuat);
 
       tempDir.copy(X_AXIS).applyQuaternion(tempQuat);
       [['l', 1], ['r', -1]].forEach(([side, s]) => {
         tempGrip.copy(tempMid).addScaledVector(tempDir, s * gripWidth);
         tempPole.set(s * elbowDir[0], elbowDir[1], elbowDir[2]).applyQuaternion(tempQuat);
         applyArmIk(group, { shoulder: joints[`${side}Shoulder`], elbow: joints[`${side}Elbow`] }, tempGrip, tempPole);
+      });
+      group.updateMatrixWorld(true);
+    }
+
+    /**
+     * 오버핸드 그립(바벨 · 랫풀다운 바): 손등이 바깥, 손바닥이 몸 반대쪽을 향하고 두 엄지가 서로 마주 보게 손목을 돌린다.
+     * - 손끝(-y)은 팔뚝 방향(팔꿈치 → 손목)을 잇고, 손 가로축(+x)은 왼손 → 오른손 방향(바 방향)과 나란하게
+     * - 손바닥(+z) = 팔뚝 방향 × 바 방향 (예: 데드리프트는 몸 쪽, 벤치프레스는 발 쪽, 랫풀다운은 앞쪽)
+     */
+    if (OVERHAND_HELD.includes(held)) {
+      group.updateMatrixWorld(true);
+      const leftWrist = toLocal(joints.lWrist, tempLeft);
+      const rightWrist = toLocal(joints.rWrist, tempRight);
+      tempDir.subVectors(rightWrist, leftWrist).normalize();
+      [['l', leftWrist], ['r', rightWrist]].forEach(([side, wristPos]) => {
+        const elbowPos = toLocal(joints[`${side}Elbow`], tempAnkle);
+        tempToe.subVectors(wristPos, elbowPos).normalize();
+        tempPalmDir.crossVectors(tempToe, tempDir);
+        orientJoint(group, joints[`${side}Wrist`], tempToe, tempPalmDir);
       });
       group.updateMatrixWorld(true);
     }
@@ -229,7 +344,7 @@ function PostureRig({ pose, isPlaying = true, dragRef }) {
 
   return (
     <group ref={ groupRef }>
-      <MannequinBody jointRefs={ jointRefs } muscles={ pose.muscles } />
+      <MannequinBody jointRefs={ jointRefs } muscles={ pose.muscles } handPose={ handPose } />
 
       { equipment.map((piece, index) => (
         <EquipmentPiece key={ `${piece.shape}-${index}` } { ...piece } />

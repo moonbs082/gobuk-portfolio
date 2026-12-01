@@ -3,8 +3,10 @@
  * - 좌표 · 관절 각도 기준은 exercise-poses.js 와 같다.
  * - 서 있는 자세는 골반 높이 0.99(발바닥이 바닥), 바닥에 눕거나 엎드린 자세는 골반 높이 약 0.14 를 기준으로 한다.
  * - muscles: { primary: 주로 늘어나는(쓰는) 근육, secondary: 함께 늘어나는 근육 }
- * - handPlant: { position, elbowDir } 가 있으면 두 손(쥐는 지점)을 바닥의 position(왼손 기준, 오른손은 좌우 반전)에 고정하고
- *   몸통이 움직여도 손이 그 자리에 붙어 있도록 팔 각도를 자동 계산한다. (elbowDir: 팔꿈치가 향할 방향)
+ * - handPlant: { position, elbowDir, fingerDir } 가 있으면 두 손바닥 가운데를 바닥의 position(왼손 기준, 오른손은 좌우 반전)에
+ *   평평하게 고정하고, 몸통이 움직여도 손이 그 자리에 붙어 있도록 팔 · 손목 각도를 자동 계산한다.
+ *   (elbowDir: 팔꿈치가 향할 방향 / fingerDir: 손끝 방향, 기본값 정면)
+ * - 허리 각도(spine)는 3D 화면에서 허리 · 가슴 두 마디에 나뉘어 둥글게 휜다.
  */
 import { sym } from './exercise-poses.js';
 
@@ -97,29 +99,29 @@ export const STRETCH_POSES = {
     muscles: { primary: ['lowerBack', 'abs'], secondary: ['lats'] },
     viewAngle: -1.3,
     /**
-     * 손 · 무릎 위치는 그대로 두고 골반 기울기(rootRotation)와 척추 각도(spine)를 반대로 움직여 허리 곡선을 만든다.
-     * - 골반 + 척추 각도 합을 거의 같게 유지해 어깨 높이(손 위치)가 흔들리지 않게 한다.
+     * 손 · 무릎은 바닥에 그대로 두고(손은 handPlant 로 고정) 골반 기울기와 허리 · 가슴 각도를 움직여 등 곡선을 만든다.
+     * - 허리 내리기: 골반이 앞쪽 아래를 향하고 허리 · 가슴이 차례로 위로 올라가 가운데가 오목해진다.
+     * - 말아 올리기: 골반이 위쪽을 향하고 허리 · 가슴이 차례로 아래로 내려가 가운데가 볼록 솟는다.
      * - 고관절은 골반 기울기만큼 반대로 돌려 허벅지가 항상 바닥과 수직이 되게 한다.
      */
+    handPlant: { position: [0.2, 0.02, 0.5], elbowDir: [0.2, 0, -1] },
     start: {
-      /** 허리를 아래로: 골반 앞으로 기울임(꼬리뼈 위로) + 척추를 바닥 쪽으로 + 고개 들기 */
-      rootPosition: [0, 0.51, 0],
-      rootRotation: [0.85, 0, 0],
-      spine: [0.35, 0, 0],
+      /** 허리를 아래로 + 고개 들기 */
+      rootPosition: [0, 0.5, 0],
+      rootRotation: [1.9, 0, 0],
+      spine: [-0.7, 0, 0],
       head: [-0.5, 0, 0],
-      ...sym('Shoulder', [-1.2, 0, 0.05]),
-      ...sym('Hip', [-0.85, 0, 0.05]),
+      ...sym('Hip', [-1.9, 0, 0.05]),
       ...sym('Knee', [HALF_PI]),
       ...sym('Ankle', [HALF_PI]),
     },
     end: {
-      /** 등을 위로 말아 올리기: 골반 말아 넣기(꼬리뼈 아래로) + 척추를 위쪽으로 둥글게 + 고개 숙이기 */
-      rootPosition: [0, 0.51, 0],
-      rootRotation: [1.9, 0, 0],
-      spine: [-0.75, 0, 0],
+      /** 등을 위로 둥글게 말아 올리기 + 고개 숙이기 */
+      rootPosition: [0, 0.5, 0],
+      rootRotation: [1.1, 0, 0],
+      spine: [0.8, 0, 0],
       head: [0.55, 0, 0],
-      ...sym('Shoulder', [-1.15, 0, 0.05]),
-      ...sym('Hip', [-1.9, 0, 0.05]),
+      ...sym('Hip', [-1.1, 0, 0.05]),
       ...sym('Knee', [HALF_PI]),
       ...sym('Ankle', [HALF_PI]),
     },
@@ -204,19 +206,26 @@ export const STRETCH_POSES = {
     caption: '엎드려 손으로 바닥을 밀며 골반은 바닥에 둔 채 가슴을 들어 올려 배를 늘려요.',
     muscles: { primary: ['abs'], secondary: ['chest', 'quads'] },
     viewAngle: -1.3,
-    /** 손바닥은 가슴 옆 바닥에 고정 → 가슴이 올라가면 팔이 자연스럽게 펴진다 */
-    handPlant: { position: [0.25, 0.065, 0.45], elbowDir: [0.35, 1, -0.6] },
+    /**
+     * 손바닥은 가슴 옆 바닥에 평평하게 고정 → 가슴이 올라가면 팔꿈치가 자연스럽게 펴진다.
+     * 허리 각도는 허리 · 가슴 두 마디에 나뉘고 가슴 · 머리가 조금씩 늦게 따라와,
+     * 아래 허리부터 한 마디씩 말려 올라갔다가 부드럽게 내려온다.
+     */
+    handPlant: { position: [0.25, 0.02, 0.45], elbowDir: [0.3, 0.6, -1] },
     start: {
       rootPosition: [0, 0.14, 0],
       rootRotation: [HALF_PI, 0, 0],
-      spine: [-0.15, 0, 0],
+      spine: [-0.12, 0, 0],
+      head: [0.15, 0, 0],
+      ...sym('Hip', [0, 0, 0.06]),
       ...sym('Ankle', [HALF_PI]),
     },
     end: {
       rootPosition: [0, 0.14, 0],
       rootRotation: [HALF_PI, 0, 0],
-      spine: [-0.95, 0, 0],
-      head: [-0.3, 0, 0],
+      spine: [-1.1, 0, 0],
+      head: [-0.35, 0, 0],
+      ...sym('Hip', [0, 0, 0.06]),
       ...sym('Ankle', [HALF_PI]),
     },
     equipment: [MAT],

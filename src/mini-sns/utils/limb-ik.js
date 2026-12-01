@@ -6,6 +6,12 @@ const SHIN_LENGTH = 0.43;
 const UPPER_ARM_LENGTH = 0.29;
 /** 팔꿈치 → 손바닥(쥐는 지점) */
 const FOREARM_LENGTH = 0.32;
+/** 팔꿈치 → 손목 관절 */
+export const WRIST_LENGTH = 0.27;
+/** 손목 관절 → 손바닥 가운데 */
+export const PALM_OFFSET = 0.05;
+/** 허리(spine) 관절 기준 가슴(chest) 관절 높이 (mannequin-body.jsx 에서 사용) */
+export const CHEST_OFFSET = 0.2;
 /** 발바닥이 바닥에 평평할 때 발목 관절의 뼈 방향 (아래) */
 const DOWN = new THREE.Vector3(0, -1, 0);
 
@@ -113,8 +119,21 @@ export function applyLegIk(group, { hip, knee, ankle }, anklePos, toeDir) {
  * @param {object} arm - { shoulder, elbow } 관절 group
  * @param {THREE.Vector3} gripPos - 손이 쥘 위치 (group 기준)
  * @param {THREE.Vector3} elbowDir - 팔꿈치가 향할 방향 (group 기준)
+ * @param {number} forearmLength - 팔꿈치 → 목표 지점 길이 (손목을 목표로 할 때는 WRIST_LENGTH) [기본값: 손바닥까지]
  */
-export function applyArmIk(group, { shoulder, elbow }, gripPos, elbowDir) {
+export function applyArmIk(group, { shoulder, elbow }, gripPos, elbowDir, forearmLength = FOREARM_LENGTH) {
   /** 팔 앞쪽(이두)은 팔꿈치 반대편을 향한다 */
-  solveTwoBone(group, shoulder, elbow, gripPos, elbowDir, UPPER_ARM_LENGTH, FOREARM_LENGTH, -1);
+  solveTwoBone(group, shoulder, elbow, gripPos, elbowDir, UPPER_ARM_LENGTH, forearmLength, -1);
+}
+
+/**
+ * 관절 하나를 group 기준 방향으로 돌리기 (예: 손바닥을 바닥에 평평하게)
+ * @param {THREE.Object3D} group - 좌표 기준 그룹
+ * @param {THREE.Object3D} node - 돌릴 관절
+ * @param {THREE.Vector3} boneDir - 관절의 -y 축(손끝 · 발끝 방향)이 향할 방향 (group 기준, 단위 벡터)
+ * @param {THREE.Vector3} forward - 관절의 +z 축(손바닥 쪽)이 향할 방향 (group 기준)
+ */
+export function orientJoint(group, node, boneDir, forward) {
+  group.getWorldQuaternion(groupQuatInv).invert();
+  setGroupQuaternion(node, quatFromBone(boneDir, forward, targetQuat));
 }
