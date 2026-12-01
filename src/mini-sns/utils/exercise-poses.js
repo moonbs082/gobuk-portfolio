@@ -30,7 +30,7 @@
  * @param {number[]} angles - 왼쪽 기준 [x, y, z]
  * @returns {object}
  */
-function sym(joint, [x = 0, y = 0, z = 0]) {
+export function sym(joint, [x = 0, y = 0, z = 0]) {
   return { [`l${joint}`]: [x, y, z], [`r${joint}`]: [x, -y, -z] };
 }
 

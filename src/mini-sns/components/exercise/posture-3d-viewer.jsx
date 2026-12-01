@@ -20,14 +20,17 @@ const PostureCanvas = lazy(() => import('./posture-canvas.jsx'));
  * Props:
  * @param {string} exerciseId - 운동 id [Required]
  * @param {string} exerciseName - 운동 이름 (화면 낭독기용) [Optional, 기본값: '운동']
+ * @param {object} pose - 직접 넘기는 3D 자세 데이터 (스트레칭 등). 있으면 exerciseId 대신 사용 [Optional]
+ * @param {object} legendLabels - 근육 범례 이름 { primary, secondary } [Optional, 기본값: 주동근 · 보조근]
  *
  * Example usage:
  * <Posture3DViewer exerciseId="squat" exerciseName="스쿼트" />
+ * <Posture3DViewer pose={ stretchPose } exerciseName="아기 자세" legendLabels={{ primary: '늘어나는 근육' }} />
  */
-function Posture3DViewer({ exerciseId, exerciseName = '운동' }) {
+function Posture3DViewer({ exerciseId, exerciseName = '운동', pose: customPose, legendLabels }) {
   const [isWebGL] = useState(isWebGLAvailable);
   const [isPlaying, setIsPlaying] = useState(true);
-  const pose = findExercisePose(exerciseId);
+  const pose = customPose ?? findExercisePose(exerciseId);
 
   if (!pose) return null;
 
@@ -107,7 +110,7 @@ function Posture3DViewer({ exerciseId, exerciseName = '운동' }) {
       <Box sx={{ mt: 1.5, color: 'text.secondary', fontSize: '0.9rem', lineHeight: 1.6 }}>
         { pose.caption }
       </Box>
-      <MuscleLegend muscles={ pose.muscles } />
+      <MuscleLegend muscles={ pose.muscles } groupLabels={ legendLabels } />
     </Box>
   );
 }

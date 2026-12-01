@@ -12,12 +12,15 @@ const GROUPS = [
  *
  * Props:
  * @param {object} muscles - { primary: string[], secondary: string[] } 근육 이름 목록 [Optional, 기본값: {}]
+ * @param {object} groupLabels - 범례 이름 바꾸기 { primary, secondary } [Optional, 기본값: 주동근 · 보조근]
  *
  * Example usage:
  * <MuscleLegend muscles={{ primary: ['quads', 'glutes'], secondary: ['hamstrings'] }} />
  */
-function MuscleLegend({ muscles = {} }) {
-  const rows = GROUPS.filter(({ key }) => (muscles[key] || []).length > 0);
+function MuscleLegend({ muscles = {}, groupLabels = {} }) {
+  const rows = GROUPS
+    .filter(({ key }) => (muscles[key] || []).length > 0)
+    .map((group) => ({ ...group, label: groupLabels[group.key] ?? group.label }));
 
   if (rows.length === 0) return null;
 

@@ -10,12 +10,13 @@ import CheckIcon from '@mui/icons-material/Check';
  * @param {Set<string>} doneDateKeys - 운동 기록이 있는 날짜('YYYY-MM-DD') [Optional, 기본값: 빈 Set]
  * @param {string} selectedDateKey - 선택된 날짜('YYYY-MM-DD') [Optional, 기본값: '']
  * @param {function} onSelectDay - 운동하는 날 클릭 시 호출 (하루 항목 전달). 없으면 클릭 불가 [Optional]
+ * @param {boolean} hasDayList - 달력 아래 운동 날짜 목록 표시 여부 [Optional, 기본값: true]
  *
  * Example usage:
  * <WeeklyPlan schedule={ schedule } doneDateKeys={ doneKeys } />
- * <WeeklyPlan schedule={ schedule } selectedDateKey={ key } onSelectDay={ (day) => setKey(day.key) } />
+ * <WeeklyPlan schedule={ schedule } selectedDateKey={ key } onSelectDay={ (day) => setKey(day.key) } hasDayList={ false } />
  */
-function WeeklyPlan({ schedule, doneDateKeys = new Set(), selectedDateKey = '', onSelectDay }) {
+function WeeklyPlan({ schedule, doneDateKeys = new Set(), selectedDateKey = '', onSelectDay, hasDayList = true }) {
   return (
     <Box>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: { xs: 0.5, md: 1 } }}>
@@ -72,23 +73,25 @@ function WeeklyPlan({ schedule, doneDateKeys = new Set(), selectedDateKey = '', 
         }) }
       </Box>
 
-      <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
-        { schedule.filter((day) => day.isWorkout).map((day) => (
-          <Box
-            component="li"
-            key={ day.key }
-            sx={{ display: 'flex', alignItems: 'center', gap: 1.5, fontSize: '0.9rem' }}
-          >
-            <Box sx={{ fontWeight: 800, minWidth: 64 }}>{ day.dayName }요일 { day.dateNumber }일</Box>
-            <Box sx={{ color: 'text.secondary', flexGrow: 1 }}>{ day.focus }</Box>
-            { day.isToday && (
-              <Box sx={{ fontSize: '0.75rem', fontWeight: 800, bgcolor: 'warning.main', px: 1, py: 0.25, borderRadius: 1 }}>
-                오늘
-              </Box>
-            ) }
-          </Box>
-        )) }
-      </Box>
+      { hasDayList && (
+        <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
+          { schedule.filter((day) => day.isWorkout).map((day) => (
+            <Box
+              component="li"
+              key={ day.key }
+              sx={{ display: 'flex', alignItems: 'center', gap: 1.5, fontSize: '0.9rem' }}
+            >
+              <Box sx={{ fontWeight: 800, minWidth: 64 }}>{ day.dayName }요일 { day.dateNumber }일</Box>
+              <Box sx={{ color: 'text.secondary', flexGrow: 1 }}>{ day.focus }</Box>
+              { day.isToday && (
+                <Box sx={{ fontSize: '0.75rem', fontWeight: 800, bgcolor: 'warning.main', px: 1, py: 0.25, borderRadius: 1 }}>
+                  오늘
+                </Box>
+              ) }
+            </Box>
+          )) }
+        </Box>
+      ) }
     </Box>
   );
 }

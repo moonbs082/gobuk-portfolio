@@ -128,6 +128,17 @@ function PostureRig({ pose, isPlaying = true, dragRef }) {
       });
     }
 
+    /** 손 고정(코브라 등): 손바닥 위치는 바닥에 그대로 두고 몸통 움직임에 맞춰 팔 각도를 계산 */
+    if (pose.handPlant) {
+      const { position, elbowDir } = pose.handPlant;
+      [['l', 1], ['r', -1]].forEach(([side, s]) => {
+        tempGrip.set(s * position[0], position[1], position[2]);
+        tempPole.set(s * elbowDir[0], elbowDir[1], elbowDir[2]);
+        applyArmIk(group, { shoulder: joints[`${side}Shoulder`], elbow: joints[`${side}Elbow`] }, tempGrip, tempPole);
+      });
+      group.updateMatrixWorld(true);
+    }
+
     /** 등에 얹는 바벨(스쿼트): 승모근 위에 고정하고, 두 손이 바를 쥐도록 팔 각도를 계산 */
     if (pose.barOnBack && heldRef.current) {
       const { position, gripWidth, elbowDir } = pose.barOnBack;
