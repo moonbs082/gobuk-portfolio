@@ -1,3 +1,5 @@
+import { MINI_SNS_URL } from './site-links.js';
+
 /** 프로젝트 목록 */
 export const projects = [
   {
@@ -6,8 +8,8 @@ export const projects = [
     description:
       '운동에 관심 있는 누구나 자세와 운동 정보를 찾고 공유할 수 있는 모바일 웹앱. 이 포트폴리오의 출발점이 된 프로젝트입니다.',
     techStack: ['React', 'MUI', 'Supabase'],
-    /** 같은 사이트 안의 mini_sns 화면 (포트폴리오와 하나의 주소로 통합) */
-    url: `${import.meta.env.BASE_URL}#/mini-sns`,
+    /** 포트폴리오와 분리되어 따로 배포된 mini_sns 사이트 */
+    url: MINI_SNS_URL,
     isFeatured: true,
   },
   {

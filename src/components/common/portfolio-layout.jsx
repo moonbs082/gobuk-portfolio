@@ -9,7 +9,7 @@ import AboutPage from '../../pages/about-page.jsx';
 /**
  * PortfolioLayout 컴포넌트
  *
- * 포트폴리오 화면(헤더 + 본문 + 푸터)과 페이지 라우팅. mini_sns('/mini-sns/*') 이외의 모든 경로를 담당한다.
+ * 포트폴리오 화면(헤더 + 본문 + 푸터)과 페이지 라우팅.
  *
  * Example usage:
  * <Route path="*" element={ <PortfolioLayout /> } />

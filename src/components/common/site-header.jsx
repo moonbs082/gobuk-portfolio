@@ -3,12 +3,14 @@ import AppBar from '@mui/material/AppBar';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Toolbar from '@mui/material/Toolbar';
+import { MINI_SNS_URL } from '../../data/site-links.js';
 
+/** to: 포트폴리오 안 경로 / href: 다른 사이트 주소 */
 const navItems = [
   { to: '/', label: 'HOME' },
   { to: '/about', label: 'ABOUT' },
-  /** mini_sns 의 운동 자세 목록 화면으로 이동 */
-  { to: '/mini-sns/exercises', label: 'EXERCISES' },
+  /** 따로 배포된 mini_sns 의 운동 자세 목록 화면으로 이동 */
+  { href: `${MINI_SNS_URL}#/exercises`, label: 'EXERCISES' },
 ];
 
 /**
@@ -119,10 +121,10 @@ function SiteHeader() {
         <Box component="nav" sx={{ display: 'flex', gap: { xs: 0.5, md: 1 }, ml: 'auto' }}>
           {navItems.map((item) => (
             <Button
-              key={ item.to }
-              component={ NavLink }
-              to={ item.to }
-              end={ item.to === '/' }
+              key={ item.label }
+              { ...(item.href
+                ? { component: 'a', href: item.href }
+                : { component: NavLink, to: item.to, end: item.to === '/' }) }
               sx={{
                 fontFamily: 'var(--font-display)',
                 letterSpacing: 1.5,
